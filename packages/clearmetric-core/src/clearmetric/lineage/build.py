@@ -774,11 +774,14 @@ def _add_lineage_edges(
         )
         quoted_outputs = quoted_alias_output_columns(statement_analysis)
         has_union = statement_analysis.has_union
+    lineage_sources = (
+        None if has_union else project.sources_for(dataset.name)
+    )
     try:
         output_map = lineage_output_map(
             dataset.sql or "",
             schema=lineage_schema,
-            sources=project.sources_for(dataset.name),
+            sources=lineage_sources,
             dialect=dialect,
         )
     except (LineageInputError, LineageContractError) as exc:
