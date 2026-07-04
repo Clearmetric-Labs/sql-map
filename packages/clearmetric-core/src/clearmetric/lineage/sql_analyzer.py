@@ -176,12 +176,18 @@ def projection_source_column_names(
     column_name: str,
     *,
     analysis: SqlStatementAnalysis,
+    select: exp.Select | None = None,
 ) -> set[str]:
     """Leaf column names referenced by a projected alias definition."""
     names: set[str] = set()
     column_key = normalize_identifier_part(column_name)
-    for select in analysis.statement.find_all(exp.Select):
-        expression = select_expression_for_output(select, column_key)
+    selects: tuple[exp.Select, ...] | list[Any]
+    if select is not None:
+        selects = (select,)
+    else:
+        selects = analysis.statement.find_all(exp.Select)
+    for scoped_select in selects:
+        expression = select_expression_for_output(scoped_select, column_key)
         if expression is None:
             continue
         for column in expression.find_all(exp.Column):

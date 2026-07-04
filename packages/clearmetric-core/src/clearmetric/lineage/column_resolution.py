@@ -1006,6 +1006,9 @@ def derived_audit_column_supplement(
     *,
     root: SqlglotLineageNode,
     analysis: SqlStatementAnalysis,
+    registry: SchemaRegistry,
+    alias_map: dict[str, str],
+    limit_projection_lookup_to_outer: bool = False,
 ) -> set[str]:
     """Add expression leaf columns alongside passthrough union-branch refs."""
     if root.expression is None:
@@ -1014,14 +1017,22 @@ def derived_audit_column_supplement(
     if isinstance(expression, exp.Column):
         return selected_refs
     outer = outer_select(analysis.statement)
+    select_scope = outer if isinstance(outer, exp.Select) else None
+    projection_select = (
+        select_scope if limit_projection_lookup_to_outer else None
+    )
     leaf_columns: set[str] = set()
     for _relation, name in expression_column_refs(
         expression,
         analysis=analysis,
-        select=outer if isinstance(outer, exp.Select) else None,
+        select=select_scope,
     ):
         direct = normalize_identifier_part(name)
-        projected = projection_source_column_names(name, analysis=analysis)
+        projected = projection_source_column_names(
+            name,
+            analysis=analysis,
+            select=projection_select,
+        )
         if projected:
             leaf_columns.update(projected)
         else:
@@ -1036,8 +1047,15 @@ def derived_audit_column_supplement(
         parent, column = parsed
         column_key = normalize_identifier_part(column)
         for leaf_column in leaf_columns:
-            if leaf_column != column_key:
-                supplemented.add(normalize_identifier(f"{parent}.{leaf_column}"))
+            if leaf_column == column_key:
+                continue
+            if not registry.has_column(
+                parent,
+                leaf_column,
+                alias_map=alias_map,
+            ):
+                continue
+            supplemented.add(normalize_identifier(f"{parent}.{leaf_column}"))
     return supplemented
 
 
@@ -1339,6 +1357,11 @@ def resolve_output_column_lineage(
                 set(selected_refs),
                 root=root,
                 analysis=statement_analysis,
+                registry=registry,
+                alias_map=alias_map,
+                limit_projection_lookup_to_outer=not is_macro_generated_union(
+                    statement_analysis
+                ),
             )
 
     post_filter_refs = frozenset(selected_refs)

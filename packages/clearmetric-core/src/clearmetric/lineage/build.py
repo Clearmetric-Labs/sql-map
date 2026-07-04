@@ -774,8 +774,17 @@ def _add_lineage_edges(
         )
         quoted_outputs = quoted_alias_output_columns(statement_analysis)
         has_union = statement_analysis.has_union
+    source_map = project.sources_for(dataset.name)
+    schema_size = len(lineage_schema)
+    source_count = len(source_map)
     lineage_sources = (
-        None if has_union else project.sources_for(dataset.name)
+        None
+        if has_union
+        or (
+            schema_size > 0
+            and source_count > max(schema_size + 20, 30)
+        )
+        else source_map
     )
     try:
         output_map = lineage_output_map(
