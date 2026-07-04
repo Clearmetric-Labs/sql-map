@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## 0.9.6 - 2026-07-04
+
+### Fixed
+
+- **Union lineage performance** — skip sqlglot source expansion for `UNION` models; union resolution uses unqualified maps and branch ref collectors instead of inlining upstream SQL
+- **Derived audit supplements** — validate supplemented columns against the schema registry and scope projection lookup to the outer SELECT for macro-generated unions
+
+### Changed
+
+- **Source inlining heuristic** — skip pathological sqlglot source expansion when compiled dependency count far exceeds declared schema size
+
 ## 0.9.5 - 2026-07-02
 
 ### Added
